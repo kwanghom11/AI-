@@ -16,12 +16,15 @@
      변경 이력, 관리자 계정 관리
    - 관리자 화면의 [새 index.html 내려받기]로 바뀐 내용이 담긴 새 파일을 만들고,
      그 파일을 Vercel에 올리면 모두에게 반영돼요.
+   - 이달의 AI 챔피언 카드의 [좋아요] 숫자는 무료 카운터 서비스(abacus.jasoncameron.dev)에
+     숫자로만 저장돼요. 이름 같은 정보는 보내지 않고 수상자마다 붙은 무작위 번호만 써요.
    - 아래 명단 블록은 관리자 화면이 자동으로 고쳐 써요. 직접 고치지 마세요.
    ================================================================== */
 /*@@DATA_START@@*/
 window.AI_HALL_DATA = {
  "rev": 2,
  "updated": "2026-12-22",
+ "likeNs": "mpk-ai-hall-e6d8b720a5",
  "signup": {
   "on": true,
   "salt": "257c65b8f95194d9337c2b888ef2ffed",
@@ -714,7 +717,33 @@ button.admin-link{appearance:none;background:transparent;font:inherit;font-size:
   .atab{padding:9px 12px;font-size:13px}
   .adm-pill{inset-inline-end:12px;inset-block-end:12px}
 }
-@media print{.adm,.adm-pill,.modal{display:none !important}}
+/* ----- 좋아요 (이달의 AI 챔피언) ----- */
+.like{appearance:none;position:relative;display:inline-flex;align-items:center;gap:6px;margin-inline-start:auto;padding:6px 14px 6px 10px;
+  border-radius:999px;border:1px solid #F6D6CE;background:#FFF3EF;color:var(--cocoa);font:inherit;font-size:13px;font-weight:700;line-height:1.35;
+  cursor:pointer;white-space:nowrap;-webkit-tap-highlight-color:transparent;transition:background .18s ease,border-color .18s ease,transform .15s ease}
+.like:hover{background:#FFE6E0;border-color:#F0C2B7}
+.like:active{transform:scale(.95)}
+.like .heart{position:relative;inline-size:18px;block-size:18px;flex:none;color:#DE6E78;line-height:0}
+.like .heart svg{display:block;inline-size:100%;block-size:100%;overflow:visible}
+.like .h-fill{opacity:0;transform:scale(.3);transform-origin:center;transform-box:fill-box;transition:opacity .18s ease,transform .32s cubic-bezier(.3,1.7,.5,1)}
+.like-n{font-variant-numeric:tabular-nums;color:var(--ink)}
+.like-n:empty{display:none}
+.like.is-liked{background:#FFDED7;border-color:#F2B6A9;color:#8A2E3A}
+.like.is-liked .heart{color:#E0505F}
+.like.is-liked .h-fill{opacity:1;transform:scale(1)}
+.like.is-liked .like-n{color:#8A2E3A}
+.like .burst{position:absolute;inset:0;pointer-events:none}
+.like .burst i{position:absolute;inset-block-start:50%;inset-inline-start:50%;inline-size:5px;block-size:5px;margin:-2.5px 0 0 -2.5px;border-radius:50%;
+  background:var(--honey);opacity:0}
+.like .burst i:nth-child(2n){background:#F4A3A8}
+.like.is-pop .heart svg{animation:likepop .55s ease}
+.like.is-pop .burst i{animation:likeburst .65s ease-out}
+@keyframes likepop{0%{transform:scale(1)}30%{transform:scale(1.38)}60%{transform:scale(.9)}100%{transform:scale(1)}}
+@keyframes likeburst{0%{opacity:1;transform:rotate(var(--a)) translateY(-5px) scale(1)}100%{opacity:0;transform:rotate(var(--a)) translateY(-17px) scale(.35)}}
+.like--spot{margin-inline-start:0;padding:8px 18px 8px 13px;font-size:15px}
+.like--spot .heart{inline-size:21px;block-size:21px}
+@media (prefers-reduced-motion:reduce){.like.is-pop .heart svg,.like.is-pop .burst i{animation:none}.like .h-fill{transition:none}}
+@media print{.adm,.adm-pill,.modal,.like{display:none !important}}
 </style>
 </head>
 <body>
@@ -1275,6 +1304,7 @@ var AICH_HASH = (function () {
   var PATH_KEY = location.pathname || "/";
   var DRAFT_KEY = "aich-hall-draft:" + PATH_KEY, SESSION_KEY = "aich-hall-session:" + PATH_KEY;
   var LOCAL_ACC_KEY = "aich-hall-accounts:" + PATH_KEY;
+  var LIKE_API = "https://abacus.jasoncameron.dev", LIKE_NS = "mpk-ai-hall-e6d8b720a5", LIKED_KEY = "aich-hall-liked:" + PATH_KEY;
   var ITER = 20000, SESSION_MS = 8 * 3600 * 1000;
   var SPARK = '<svg viewBox="0 0 24 24" aria-hidden="true"><path fill="currentColor" d="M12 1.5c.7 5.4 4.1 8.8 9.5 9.5-5.4.7-8.8 4.1-9.5 9.5-.7-5.4-4.1-8.8-9.5-9.5 5.4-.7 8.8-4.1 9.5-9.5z"/></svg>';
   var CROWN = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3.6 8.4 7.9 12 12 5.4l4.1 6.6 4.3-3.6-1.7 9.6H5.3z"/><path d="M5.6 20.6h12.8"/></svg>';
@@ -1379,7 +1409,8 @@ var AICH_HASH = (function () {
   }
   function normalize(d) {
     d = d && typeof d === "object" ? d : {};
-    var out = { rev: Math.max(1, parseInt(d.rev, 10) || 1), updated: txt(d.updated, 10), signup: null, admins: [], items: [], trash: [], history: [] };
+    var out = { rev: Math.max(1, parseInt(d.rev, 10) || 1), updated: txt(d.updated, 10),
+      likeNs: /^[A-Za-z0-9_.-]{3,64}$/.test(String(d.likeNs || "")) ? String(d.likeNs) : LIKE_NS, signup: null, admins: [], items: [], trash: [], history: [] };
     var sg = d.signup;
     if (sg && /^[a-f0-9]{16,64}$/.test(String(sg.salt || "")) && /^[a-f0-9]{64}$/.test(String(sg.hash || ""))) {
       out.signup = { on: sg.on !== false, salt: sg.salt, iter: Math.max(1000, parseInt(sg.iter, 10) || ITER), hash: sg.hash, updatedAt: sg.updatedAt || "" };
@@ -1434,7 +1465,9 @@ var AICH_HASH = (function () {
     body.appendChild(A.nameEl("h2", "spot-name", w));
     body.appendChild(A.el("p", "spot-dept", w.dept));
     if (w.reason) { body.appendChild(A.el("p", "bubble bubble--spot", w.reason)); }
-    body.appendChild(A.meta(w));
+    var mt = A.meta(w);
+    if (award === "monthly") { mt.appendChild(likeButton(w, true)); }
+    body.appendChild(mt);
     var more = A.moreLink(w); if (more) { body.appendChild(more); }
     card.appendChild(body);
     host.appendChild(card);
@@ -1474,13 +1507,13 @@ var AICH_HASH = (function () {
           var y = A.el("div", "year");
           y.appendChild(A.el("h3", "year-label", grp.year ? grp.year + "년" : "날짜 미정"));
           var grid = A.el("div", "grid");
-          grp.items.forEach(function (w) { grid.appendChild(A.card(w)); });
+          grp.items.forEach(function (w) { grid.appendChild(publicCard(w)); });
           y.appendChild(grid);
           s.appendChild(y);
         });
       } else {
         var grid = A.el("div", "grid");
-        items.forEach(function (w) { grid.appendChild(A.card(w)); });
+        items.forEach(function (w) { grid.appendChild(publicCard(w)); });
         s.appendChild(grid);
       }
       board.appendChild(s);
@@ -1513,7 +1546,155 @@ var AICH_HASH = (function () {
     $("no-result").hidden = !(q && shown === 0);
     $("spotlight").hidden = !latest() || !!q;
   }
-  function renderPublic() { renderSpotlight(); renderBoard(); renderStats(); applyFilter(); }
+  /* ---------- 좋아요 (이달의 AI 챔피언) ----------
+     숫자는 무료 카운터 서비스에 저장돼요. 보내는 건 좋아요 이름표(likeNs)와 수상자 번호(w_…)뿐이고,
+     한 브라우저에서 수상자마다 한 번만 누를 수 있어요. 서비스에 닿지 않으면 숫자만 숨기고 페이지는 그대로 보여요. */
+  var HEART_PATH = "M12 20.3s-7.5-4.6-9.1-9.4C1.8 7.5 3.9 4.3 7.3 4.3c2 0 3.6 1.1 4.7 2.8 1.1-1.7 2.7-2.8 4.7-2.8 3.4 0 5.5 3.2 4.4 6.6-1.6 4.8-9.1 9.4-9.1 9.4z";
+  var HEART = '<svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path class="h-line" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linejoin="round" d="' + HEART_PATH + '"/><path class="h-fill" fill="currentColor" d="' + HEART_PATH + '"/></svg>';
+  var LK = { counts: {}, state: {}, mine: {}, sending: {}, queue: [], running: false, wait: 0, io: null };
+  function likeNs() { return PUB.likeNs || LIKE_NS; }
+  function likedList() {
+    try { var a = JSON.parse(localStorage.getItem(LIKED_KEY) || "[]"); return Array.isArray(a) ? a : []; } catch (e) { return []; }
+  }
+  function isLiked(id) { var k = likeNs() + "/" + id; return LK.mine[k] === true || (LK.mine[k] !== false && likedList().indexOf(k) !== -1); }
+  function rememberLike(id, on, keep) {
+    var k = likeNs() + "/" + id;
+    LK.mine[k] = on;
+    if (!keep) { return; }
+    var a = likedList().filter(function (x) { return x !== k; });
+    if (on) { a.push(k); }
+    try { localStorage.setItem(LIKED_KEY, JSON.stringify(a.slice(-300))); } catch (e) { /* 저장 못 해도 이번 화면에서는 기억해요 */ }
+  }
+  function likeCall(op, id) {
+    var url = LIKE_API + "/" + op + "/" + encodeURIComponent(likeNs()) + "/" + encodeURIComponent(id);
+    var ctl = typeof AbortController === "function" ? new AbortController() : null;
+    var timer = ctl ? setTimeout(function () { ctl.abort(); }, 9000) : 0;
+    var opt = { method: "GET", mode: "cors", credentials: "omit", cache: "no-store", referrerPolicy: "no-referrer" };
+    if (ctl) { opt.signal = ctl.signal; }
+    return fetch(url, opt).then(function (r) {
+      clearTimeout(timer);
+      if (op === "get" && r.status === 404) { return 0; }   /* 아직 아무도 안 누른 수상자 */
+      if (r.status === 429) {
+        var ra = parseFloat(r.headers.get("Retry-After")), err = new Error("busy");
+        err.busy = true; err.wait = ra > 0 ? Math.min(15000, ra > 60 ? ra : ra * 1000) : 0;
+        throw err;
+      }
+      if (!r.ok) { throw new Error("http " + r.status); }
+      return r.json().then(function (j) {
+        var v = j && typeof j.value === "number" ? Math.floor(j.value) : NaN;
+        if (!(v >= 0)) { throw new Error("value"); }
+        return v;
+      });
+    }, function (e) { clearTimeout(timer); throw e; });
+  }
+  function backoff(e) { return (e && e.wait) || (2200 + Math.floor(Math.random() * 1800)); }
+  function runQueue() {
+    if (LK.running || !LK.queue.length) { return; }
+    LK.running = true;
+    setTimeout(function () {
+      var job = LK.queue.shift();
+      var done = function () { LK.running = false; runQueue(); };
+      job().then(done, done);
+    }, Math.max(120, LK.wait - Date.now()));
+  }
+  function fetchCount(id, tries) {
+    LK.queue.push(function () {
+      return likeCall("get", id).then(function (v) {
+        if (LK.state[id] !== "ok" && !LK.sending[id]) { LK.counts[id] = v; }
+        LK.state[id] = "ok";
+        paintLike(id);
+      }, function (e) {
+        if (e && e.busy && tries < 3) { LK.wait = Date.now() + backoff(e); fetchCount(id, tries + 1); return; }
+        LK.state[id] = "fail";
+      });
+    });
+    runQueue();
+  }
+  function wantCount(id) {
+    if (LK.state[id]) { return; }
+    LK.state[id] = "loading";
+    fetchCount(id, 0);
+  }
+  function likeButtons(id) { return document.querySelectorAll('.like[data-like-id="' + id + '"]'); }
+  function paintButton(b) {
+    var id = b.getAttribute("data-like-id"), liked = isLiked(id), n = LK.counts[id];
+    var shown = typeof n === "number" && n > 0 ? n.toLocaleString("ko-KR") : "";
+    b.classList.toggle("is-liked", liked);
+    b.setAttribute("aria-pressed", liked ? "true" : "false");
+    b.querySelector(".like-n").textContent = shown;
+    b.setAttribute("aria-label", (b.getAttribute("data-like-name") || "") + " 님 좋아요" + (shown ? ", 지금 " + shown + "개" : "") + (liked ? ", 이미 눌렀어요" : ""));
+  }
+  function paintLike(id) { Array.prototype.forEach.call(likeButtons(id), paintButton); }
+  function popLike(id) {
+    Array.prototype.forEach.call(likeButtons(id), function (b) {
+      b.classList.remove("is-pop"); void b.offsetWidth; b.classList.add("is-pop");
+      setTimeout(function () { b.classList.remove("is-pop"); }, 700);
+    });
+  }
+  function sendLike(id) {
+    if (isLiked(id)) { popLike(id); toast("이미 좋아요를 눌렀어요."); return; }
+    if (LK.sending[id]) { return; }
+    var before = LK.counts[id], tries = 0;
+    LK.sending[id] = true;
+    if (typeof before === "number") { LK.counts[id] = before + 1; }
+    rememberLike(id, true, false);
+    paintLike(id); popLike(id);
+    (function attempt() {
+      setTimeout(function () {
+        likeCall("hit", id).then(function (v) {
+          LK.counts[id] = v; LK.state[id] = "ok"; delete LK.sending[id];
+          rememberLike(id, true, true);
+          paintLike(id);
+        }, function (e) {
+          if (e && e.busy && tries < 3) { tries += 1; LK.wait = Date.now() + backoff(e); attempt(); return; }
+          delete LK.sending[id];
+          LK.counts[id] = before;
+          rememberLike(id, false, false);
+          paintLike(id);
+          toast("지금은 좋아요를 보낼 수 없어요. 잠시 뒤에 다시 눌러 주세요.", true);
+        });
+      }, Math.max(0, LK.wait - Date.now()));
+    })();
+  }
+  function likeButton(w, big) {
+    var b = A.el("button", "like" + (big ? " like--spot" : ""));
+    b.type = "button";
+    b.setAttribute("data-like-id", w.id);
+    b.setAttribute("data-like-name", w.name || "");
+    var h = A.el("span", "heart");
+    h.innerHTML = HEART;
+    var burst = A.el("span", "burst");
+    burst.setAttribute("aria-hidden", "true");
+    for (var i = 0; i < 6; i += 1) { var dot = document.createElement("i"); dot.style.setProperty("--a", (i * 60 + 30) + "deg"); burst.appendChild(dot); }
+    h.appendChild(burst);
+    b.appendChild(h);
+    b.appendChild(A.el("span", "like-t", "좋아요"));
+    b.appendChild(A.el("span", "like-n"));
+    b.addEventListener("click", function () { sendLike(w.id); });
+    paintButton(b);
+    return b;
+  }
+  function publicCard(w) {
+    var c = A.card(w);
+    if (A.normAward(w.award) === "monthly") { c.querySelector(".meta").appendChild(likeButton(w, false)); }
+    return c;
+  }
+  if (typeof IntersectionObserver === "function") {
+    LK.io = new IntersectionObserver(function (entries) {
+      entries.forEach(function (en) {
+        if (en.isIntersecting) { LK.io.unobserve(en.target); wantCount(en.target.getAttribute("data-like-id")); }
+      });
+    }, { rootMargin: "300px 0px" });
+  }
+  function watchLikes() {
+    if (LK.io) { LK.io.disconnect(); }
+    Array.prototype.forEach.call(document.querySelectorAll(".like[data-like-id]"), function (b) {
+      var id = b.getAttribute("data-like-id");
+      if (LK.state[id]) { return; }
+      if (LK.io) { LK.io.observe(b); } else { wantCount(id); }
+    });
+  }
+  function renderPublic() { renderSpotlight(); renderBoard(); renderStats(); applyFilter(); watchLikes(); }
   Array.prototype.forEach.call(document.querySelectorAll(".tab"), function (b) {
     b.addEventListener("click", function () {
       S.filter = b.getAttribute("data-filter");
