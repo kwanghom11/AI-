@@ -777,7 +777,24 @@ button.admin-link{appearance:none;background:transparent;font:inherit;font-size:
 .like--spot{margin-inline-start:0;padding:8px 18px 8px 13px;font-size:15px}
 .like--spot .heart{inline-size:21px;block-size:21px}
 @media (prefers-reduced-motion:reduce){.like.is-pop .heart svg,.like.is-pop .burst i{animation:none}.like .h-fill{transition:none}}
-@media print{.adm,.adm-pill,.modal,.like{display:none !important}}
+/* 좋아요 안내: 이달의 AI 챔피언 목록 위 */
+.like-guide{display:flex;align-items:center;gap:14px;margin:0 0 22px;padding:14px 20px;border-radius:22px;
+  background:linear-gradient(100deg,#FFF0EB 0%,#FFF7F2 100%);border:1px solid #F6D6CE}
+.lg-ico{inline-size:40px;block-size:40px;border-radius:50%;background:#FFDED7;color:#E0505F;display:grid;place-items:center;flex:none}
+.lg-ico svg{inline-size:20px;block-size:20px;display:block}
+.lg-text{margin:0;display:flex;flex-direction:column;gap:1px;min-inline-size:0}
+.lg-t1{color:#7A2A35;font-size:15px;font-weight:700;line-height:1.5}
+.lg-t2{color:var(--ink-2);font-size:13.5px;line-height:1.5}
+/* 카드 아래 좋아요 줄: 왼쪽 안내, 오른쪽 하트 */
+.like-row{display:flex;align-items:center;justify-content:space-between;gap:10px;padding-block-start:14px;border-block-start:1px dashed var(--line-2)}
+.like-row .like{margin-inline-start:0;flex:none}
+.like-hint{min-inline-size:0;font-size:13px;line-height:1.45;color:var(--ink-2)}
+.like-row.is-liked .like-hint{color:#A0414D;font-weight:700}
+.like-row--spot{justify-content:flex-start;flex-wrap:wrap;gap:10px 14px;margin-block-start:18px;padding-block-start:0;border-block-start:0}
+.like-row--spot .like-hint{font-size:14.5px}
+@media (max-width:860px){.like-row--spot{justify-content:center}}
+.pub-bar.is-full .pub-text span{color:#A0414D;font-weight:700}
+@media print{.adm,.adm-pill,.modal,.like,.like-row,.like-guide{display:none !important}}
 </style>
 </head>
 <body>
@@ -1499,9 +1516,8 @@ var AICH_HASH = (function () {
     body.appendChild(A.nameEl("h2", "spot-name", w));
     body.appendChild(A.el("p", "spot-dept", w.dept));
     if (w.reason) { body.appendChild(A.el("p", "bubble bubble--spot", w.reason)); }
-    var mt = A.meta(w);
-    if (award === "monthly") { mt.appendChild(likeButton(w, true)); }
-    body.appendChild(mt);
+    body.appendChild(A.meta(w));
+    if (award === "monthly") { body.appendChild(likeRow(w, true)); }
     var more = A.moreLink(w); if (more) { body.appendChild(more); }
     card.appendChild(body);
     host.appendChild(card);
@@ -1531,6 +1547,7 @@ var AICH_HASH = (function () {
       head.appendChild(tt);
       head.appendChild(A.el("span", "tier-count", items.length + "명"));
       s.appendChild(head);
+      if (sec.key === "monthly" && items.length) { s.appendChild(likeGuide()); }
       if (!items.length) {
         var e = A.el("div", "empty"), g = A.el("span", "ph-ghost", "?");
         g.setAttribute("aria-hidden", "true");
@@ -1658,7 +1675,7 @@ var AICH_HASH = (function () {
     b.querySelector(".like-n").textContent = shown;
     b.setAttribute("aria-label", (b.getAttribute("data-like-name") || "") + " 님 좋아요" + (shown ? ", 지금 " + shown + "개" : "") + (liked ? ", 이미 눌렀어요" : ""));
   }
-  function paintLike(id) { Array.prototype.forEach.call(likeButtons(id), paintButton); }
+  function paintLike(id) { Array.prototype.forEach.call(document.querySelectorAll('.like-row[data-like-id="' + id + '"]'), paintRow); }
   function popLike(id) {
     Array.prototype.forEach.call(likeButtons(id), function (b) {
       b.classList.remove("is-pop"); void b.offsetWidth; b.classList.add("is-pop");
@@ -1666,7 +1683,7 @@ var AICH_HASH = (function () {
     });
   }
   function sendLike(id) {
-    if (isLiked(id)) { popLike(id); toast("이미 좋아요를 눌렀어요."); return; }
+    if (isLiked(id)) { popLike(id); toast("이미 좋아요를 눌렀어요. 수상자마다 한 번씩 누를 수 있어요."); return; }
     if (LK.sending[id]) { return; }
     var before = LK.counts[id], tries = 0;
     LK.sending[id] = true;
@@ -1708,9 +1725,41 @@ var AICH_HASH = (function () {
     paintButton(b);
     return b;
   }
+  var HINT_DONE = "고마운 마음을 전했어요";
+  function likeRow(w, big) {
+    var row = A.el("div", "like-row" + (big ? " like-row--spot" : ""));
+    row.setAttribute("data-like-id", w.id);
+    row.setAttribute("data-hint", big ? "이 활용법이 도움이 됐다면 하트를 눌러 주세요" : "이 활용법, 도움이 됐나요?");
+    var hint = A.el("span", "like-hint");
+    hint.setAttribute("aria-live", "polite");
+    var b = likeButton(w, big);
+    if (big) { row.appendChild(b); row.appendChild(hint); } else { row.appendChild(hint); row.appendChild(b); }
+    paintRow(row);
+    return row;
+  }
+  function paintRow(row) {
+    var b = row.querySelector(".like");
+    if (!b) { return; }
+    paintButton(b);
+    var liked = b.classList.contains("is-liked");
+    row.classList.toggle("is-liked", liked);
+    row.querySelector(".like-hint").textContent = liked ? HINT_DONE : row.getAttribute("data-hint");
+  }
+  function likeGuide() {
+    var g = A.el("div", "like-guide");
+    var ic = A.el("span", "lg-ico");
+    ic.setAttribute("aria-hidden", "true");
+    ic.innerHTML = '<svg viewBox="0 0 24 24" focusable="false"><path fill="currentColor" d="' + HEART_PATH + '"/></svg>';
+    g.appendChild(ic);
+    var t = A.el("p", "lg-text");
+    t.appendChild(A.el("span", "lg-t1", "AI 활용법이 도움이 됐다면 하트로 응원해 주세요"));
+    t.appendChild(A.el("span", "lg-t2", "한 분께 한 번씩 누를 수 있고, 모인 하트는 모두에게 보여요."));
+    g.appendChild(t);
+    return g;
+  }
   function publicCard(w) {
     var c = A.card(w);
-    if (A.normAward(w.award) === "monthly") { c.querySelector(".meta").appendChild(likeButton(w, false)); }
+    if (A.normAward(w.award) === "monthly") { c.appendChild(likeRow(w, false)); }
     return c;
   }
   if (typeof IntersectionObserver === "function") {
@@ -1944,14 +1993,15 @@ var AICH_HASH = (function () {
     var bar = $("pub-bar");
     bar.textContent = "";
     var state = S.pending ? "dirty" : (S.exportedRev > PUB.rev ? "exported" : "clean");
-    bar.className = "pub-bar is-" + state;
+    bar.className = "pub-bar is-" + state + (state === "dirty" && !S.draftOk ? " is-full" : "");
     var ic = A.el("span", "pub-ico");
     ic.innerHTML = state === "dirty" ? ICON_DL : (state === "exported" ? ICON_UP : ICON_OK);
     bar.appendChild(ic);
     var tx = A.el("div", "pub-text"), t1, t2;
     if (state === "dirty") {
       t1 = "아직 사이트에 반영되지 않은 변경이 " + S.pending + "건 있어요.";
-      t2 = "다 고쳤으면 [새 index.html 내려받기]를 누르고, 받은 파일을 Vercel에 올려 주세요. 작업 내용은 이 PC에 자동으로 임시 저장돼요.";
+      t2 = S.draftOk ? "다 고쳤으면 [새 index.html 내려받기]를 누르고, 받은 파일을 Vercel에 올려 주세요. 작업 내용은 이 PC에 자동으로 임시 저장돼요."
+                     : "명단이 많아져서 이 PC의 임시 저장 공간이 가득 찼어요. 창을 닫기 전에 꼭 [새 index.html 내려받기]를 눌러 주세요.";
     } else if (state === "exported") {
       t1 = S.exportedRev + "번째 판 index.html을 만들었어요.";
       t2 = "이 파일을 Vercel에 올리면 모두에게 보여요. 올린 뒤 사이트를 새로고침해서 확인해 주세요.";
