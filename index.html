@@ -421,6 +421,8 @@ body{overflow-x:hidden}
 
 /* 보기 도구 */
 .toolbar-wrap{margin-block-start:60px}
+/* 머리 부분의 빛 번짐 장식이 보기 도구·명단 위를 덮지 않게 (장식은 그대로, 내용만 위로) */
+.toolbar-wrap,#board,.no-result{position:relative;z-index:1}
 .toolbar{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:12px;padding:8px;border-radius:999px;
   background:var(--paper);border:1px solid var(--line);box-shadow:var(--shadow-sm)}
 .tabs{display:flex;gap:4px}
@@ -1594,7 +1596,7 @@ var AICH_HASH = (function () {
     filter: "all", q: "", tab: "form", editing: null, flash: "", lTier: "all", lQ: "", hFilter: "all", hQ: "", hLimit: 100,
     fails: 0, lockUntil: 0
   };
-  var AICH_TPL_VER = 5;
+  var AICH_TPL_VER = 6;
   var GH_KEY = "aich-hall-gh:" + PATH_KEY;
   var GH_API = String(window.__AICH_GH_API || "https://api.github.com");
   var GH = { conf: null, base: null, state: "idle", msg: "", timer: 0, busy: false, again: false, url: "", savedAt: 0, conflict: null, lost: [], epoch: 0 };
