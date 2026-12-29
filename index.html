@@ -20,6 +20,7 @@
      바로 저장돼요. (GitHub 토큰은 그 PC 브라우저에만 두고, 이 파일에는 넣지 않아요)
    - 이달의 AI 챔피언 카드의 [좋아요] 숫자는 무료 카운터 서비스(abacus.jasoncameron.dev)에
      숫자로만 저장돼요. 이름 같은 정보는 보내지 않고 수상자마다 붙은 무작위 번호만 써요.
+     하트를 다시 누르면 취소돼요. (취소한 수는 '번호_u' 카운터에 따로 세고, 화면에는 누른 수 − 취소한 수)
    - 아래 명단 블록은 관리자 화면이 자동으로 고쳐 써요. 직접 고치지 마세요.
    ================================================================== */
 /*@@DATA_START@@*/
@@ -1652,7 +1653,7 @@ var AICH_HASH = (function () {
     filter: "all", q: "", tab: "form", editing: null, flash: "", lTier: "all", lQ: "", hFilter: "all", hQ: "", hLimit: 100,
     fails: 0, lockUntil: 0
   };
-  var AICH_TPL_VER = 6;
+  var AICH_TPL_VER = 7;
   var GH_KEY = "aich-hall-gh:" + PATH_KEY;
   var GH_API = String(window.__AICH_GH_API || "https://api.github.com");
   var GH = { conf: null, base: null, state: "idle", msg: "", timer: 0, busy: false, again: false, url: "", savedAt: 0, conflict: null, lost: [], epoch: 0 };
@@ -1771,26 +1772,45 @@ var AICH_HASH = (function () {
     $("spotlight").hidden = !latest() || !!q;
   }
   /* ---------- 좋아요 (이달의 AI 챔피언) ----------
-     숫자는 무료 카운터 서비스에 저장돼요. 보내는 건 좋아요 이름표(likeNs)와 수상자 번호(w_…)뿐이고,
-     한 브라우저에서 수상자마다 한 번만 누를 수 있어요. 서비스에 닿지 않으면 숫자만 숨기고 페이지는 그대로 보여요. */
+     숫자는 무료 카운터 서비스에 저장돼요. 보내는 건 좋아요 이름표(likeNs)와 수상자 번호(w_…)뿐이에요.
+     한 브라우저에서 수상자마다 하트 하나씩 누를 수 있고, 다시 누르면 취소돼요.
+     카운터 서비스는 숫자를 줄이는 기능을 공개하지 않아서, 취소는 '번호_u' 카운터에 따로 세고
+     화면에는 (누른 수 − 취소한 수)를 보여줘요. 예전부터 쌓인 숫자는 그대로 이어져요.
+     카운터 요청은 한 줄로 차례대로 보내서, 빠르게 여러 번 눌러도 마지막 상태로 정확히 맞춰요.
+     서비스에 닿지 않으면 숫자만 숨기고 페이지는 그대로 보여요. */
   var HEART_PATH = "M12 20.3s-7.5-4.6-9.1-9.4C1.8 7.5 3.9 4.3 7.3 4.3c2 0 3.6 1.1 4.7 2.8 1.1-1.7 2.7-2.8 4.7-2.8 3.4 0 5.5 3.2 4.4 6.6-1.6 4.8-9.1 9.4-9.1 9.4z";
   var HEART = '<svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path class="h-line" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linejoin="round" d="' + HEART_PATH + '"/><path class="h-fill" fill="currentColor" d="' + HEART_PATH + '"/></svg>';
-  var LK = { counts: {}, state: {}, mine: {}, sending: {}, queue: [], running: false, wait: 0, io: null };
+  var UNDO_KEY = "_u";
+  var LK = { counts: {}, undo: {}, state: {}, want: {}, conf: {}, sending: {}, queue: [], running: false, wait: 0, io: null, noStore: false };
+  function hasKey(o, k) { return Object.prototype.hasOwnProperty.call(o, k); }
   function likeNs() { return PUB.likeNs || LIKE_NS; }
+  function likeKey(id) { return likeNs() + "/" + id; }
   function likedList() {
     try { var a = JSON.parse(localStorage.getItem(LIKED_KEY) || "[]"); return Array.isArray(a) ? a : []; } catch (e) { return []; }
   }
-  function isLiked(id) { var k = likeNs() + "/" + id; return LK.mine[k] === true || (LK.mine[k] !== false && likedList().indexOf(k) !== -1); }
-  function rememberLike(id, on, keep) {
-    var k = likeNs() + "/" + id;
-    LK.mine[k] = on;
-    if (!keep) { return; }
+  /* 카운터에 반영된 내 상태 */
+  function wasLiked(id) {
+    var k = likeKey(id);
+    if (LK.noStore && hasKey(LK.conf, k)) { return LK.conf[k]; }
+    return likedList().indexOf(k) !== -1;
+  }
+  /* 화면에 보이는 내 상태: 눌렀지만 아직 보내는 중인 것까지 */
+  function isLiked(id) { var k = likeKey(id); return hasKey(LK.want, k) ? LK.want[k] : wasLiked(id); }
+  function setConfirmed(id, on) {
+    var k = likeKey(id);
+    LK.conf[k] = on;
     var a = likedList().filter(function (x) { return x !== k; });
     if (on) { a.push(k); }
-    try { localStorage.setItem(LIKED_KEY, JSON.stringify(a.slice(-300))); } catch (e) { /* 저장 못 해도 이번 화면에서는 기억해요 */ }
+    try { localStorage.setItem(LIKED_KEY, JSON.stringify(a.slice(-300))); } catch (e) { LK.noStore = true; /* 저장 못 해도 이번 화면에서는 기억해요 */ }
   }
-  function likeCall(op, id) {
-    var url = LIKE_API + "/" + op + "/" + encodeURIComponent(likeNs()) + "/" + encodeURIComponent(id);
+  /* 보여줄 숫자 = 누른 수 − 취소한 수 (+ 아직 보내는 중인 내 변화) */
+  function likeTotal(id) {
+    var l = LK.counts[id], u = LK.undo[id];
+    if (typeof l !== "number" || typeof u !== "number") { return null; }
+    return Math.max(0, l - u + (isLiked(id) ? 1 : 0) - (wasLiked(id) ? 1 : 0));
+  }
+  function likeCall(op, key) {
+    var url = LIKE_API + "/" + op + "/" + encodeURIComponent(likeNs()) + "/" + encodeURIComponent(key);
     var ctl = typeof AbortController === "function" ? new AbortController() : null;
     var timer = ctl ? setTimeout(function () { ctl.abort(); }, 9000) : 0;
     var opt = { method: "GET", mode: "cors", credentials: "omit", cache: "no-store", referrerPolicy: "no-referrer" };
@@ -1815,38 +1835,50 @@ var AICH_HASH = (function () {
   function runQueue() {
     if (LK.running || !LK.queue.length) { return; }
     LK.running = true;
+    var gap = LK.queue[0].now ? 0 : 120;   /* 누른 건 바로 보내고, 숫자 불러오기는 조금씩 띄워서 보내요 */
     setTimeout(function () {
       var job = LK.queue.shift();
       var done = function () { LK.running = false; runQueue(); };
       job().then(done, done);
-    }, Math.max(120, LK.wait - Date.now()));
+    }, Math.max(gap, LK.wait - Date.now()));
   }
+  function enqueue(job, first) {
+    if (first) { job.now = true; LK.queue.unshift(job); } else { LK.queue.push(job); }
+    runQueue();
+  }
+  /* 숫자 불러오기: 누른 수를 먼저 보고, 누른 사람이 있을 때만 취소한 수도 봐요 */
   function fetchCount(id, tries) {
-    LK.queue.push(function () {
-      return likeCall("get", id).then(function (v) {
-        if (LK.state[id] !== "ok" && !LK.sending[id]) { LK.counts[id] = v; }
-        LK.state[id] = "ok";
+    enqueue(function () {
+      return likeCall("get", id).then(function (l) {
+        return l > 0 ? likeCall("get", id + UNDO_KEY).then(function (u) { return [l, u]; }) : [l, 0];
+      }).then(function (v) {
+        LK.counts[id] = v[0]; LK.undo[id] = v[1]; LK.state[id] = "ok";
         paintLike(id);
       }, function (e) {
         if (e && e.busy && tries < 3) { LK.wait = Date.now() + backoff(e); fetchCount(id, tries + 1); return; }
         LK.state[id] = "fail";
       });
     });
-    runQueue();
   }
   function wantCount(id) {
     if (LK.state[id]) { return; }
     LK.state[id] = "loading";
     fetchCount(id, 0);
   }
+  function refreshCount(id) {
+    if (LK.state[id] === "loading") { return; }
+    LK.state[id] = "loading";
+    fetchCount(id, 0);
+  }
   function likeButtons(id) { return document.querySelectorAll('.like[data-like-id="' + id + '"]'); }
   function paintButton(b) {
-    var id = b.getAttribute("data-like-id"), liked = isLiked(id), n = LK.counts[id];
-    var shown = typeof n === "number" && n > 0 ? n.toLocaleString("ko-KR") : "";
+    var id = b.getAttribute("data-like-id"), liked = isLiked(id), n = likeTotal(id);
+    var shown = n > 0 ? n.toLocaleString("ko-KR") : "";
     b.classList.toggle("is-liked", liked);
     b.setAttribute("aria-pressed", liked ? "true" : "false");
+    if (liked) { b.title = "다시 누르면 좋아요가 취소돼요"; } else { b.removeAttribute("title"); }
     b.querySelector(".like-n").textContent = shown;
-    b.setAttribute("aria-label", (b.getAttribute("data-like-name") || "") + " 님 좋아요" + (shown ? ", 지금 " + shown + "개" : "") + (liked ? ", 이미 눌렀어요" : ""));
+    b.setAttribute("aria-label", (b.getAttribute("data-like-name") || "") + " 님 좋아요" + (shown ? ", 지금 " + shown + "개" : "") + (liked ? ", 눌렀어요. 다시 누르면 취소돼요" : ""));
   }
   function paintLike(id) { Array.prototype.forEach.call(document.querySelectorAll('.like-row[data-like-id="' + id + '"]'), paintRow); }
   function popLike(id) {
@@ -1855,31 +1887,60 @@ var AICH_HASH = (function () {
       setTimeout(function () { b.classList.remove("is-pop"); }, 700);
     });
   }
-  function sendLike(id) {
-    if (isLiked(id)) { popLike(id); toast("이미 좋아요를 눌렀어요. 수상자마다 한 번씩 누를 수 있어요."); return; }
-    if (LK.sending[id]) { return; }
-    var before = LK.counts[id], tries = 0;
+  /* 하트 누르기: 안 눌렀으면 좋아요, 눌렀으면 취소. 화면은 바로 바꾸고 카운터는 차례대로 맞춰요 */
+  var CANCEL_NOTE = "좋아요를 취소했어요.";
+  function toggleLike(id) {
+    var on = !isLiked(id), tt = $("toast");
+    LK.want[likeKey(id)] = on;
+    paintLike(id);
+    if (on) {
+      popLike(id);
+      if (tt.textContent === CANCEL_NOTE) { tt.classList.remove("show"); }   /* 취소했다가 바로 다시 누르면 안내를 거둬요 */
+    } else { toast(CANCEL_NOTE); }
+    syncLike(id);
+  }
+  function syncLike(id) {
+    if (LK.sending[id]) { return; }   /* 보내는 중이면 끝난 뒤 이어서 맞춰요 */
+    var k = likeKey(id), tries = 0;
     LK.sending[id] = true;
-    if (typeof before === "number") { LK.counts[id] = before + 1; }
-    rememberLike(id, true, false);
-    paintLike(id); popLike(id);
     (function attempt() {
-      setTimeout(function () {
-        likeCall("hit", id).then(function (v) {
-          LK.counts[id] = v; LK.state[id] = "ok"; delete LK.sending[id];
-          rememberLike(id, true, true);
+      enqueue(function () {
+        var on = LK.want[k];
+        if (!hasKey(LK.want, k) || on === wasLiked(id)) {   /* 바꿀 게 없어요 (빠르게 두 번 누른 경우 등) */
+          delete LK.want[k]; delete LK.sending[id];
+          paintLike(id);
+          return Promise.resolve();
+        }
+        return likeCall("hit", on ? id : id + UNDO_KEY).then(function (v) {
+          if (on) { LK.counts[id] = v; } else { LK.undo[id] = v; }
+          setConfirmed(id, on);
+          delete LK.sending[id];
+          if (LK.want[k] === on) { delete LK.want[k]; }
+          if (hasKey(LK.want, k)) { syncLike(id); }   /* 보내는 사이에 또 눌렀어요 */
+          if (typeof LK.counts[id] !== "number" || typeof LK.undo[id] !== "number") { refreshCount(id); }
           paintLike(id);
         }, function (e) {
           if (e && e.busy && tries < 3) { tries += 1; LK.wait = Date.now() + backoff(e); attempt(); return; }
           delete LK.sending[id];
-          LK.counts[id] = before;
-          rememberLike(id, false, false);
+          delete LK.want[k];
           paintLike(id);
-          toast("지금은 좋아요를 보낼 수 없어요. 잠시 뒤에 다시 눌러 주세요.", true);
+          toast(on ? "지금은 좋아요를 보낼 수 없어요. 잠시 뒤에 다시 눌러 주세요." : "지금은 좋아요를 취소할 수 없어요. 잠시 뒤에 다시 눌러 주세요.", true);
         });
-      }, Math.max(0, LK.wait - Date.now()));
+      }, true);
     })();
   }
+  /* 같은 브라우저의 다른 탭에서 누르거나 취소하면 이 탭도 맞춰요 */
+  window.addEventListener("storage", function (e) {
+    if (e.key !== null && e.key !== LIKED_KEY) { return; }
+    var read = function (s) { try { var a = JSON.parse(s || "[]"); return Array.isArray(a) ? a : []; } catch (x) { return []; } };
+    var was = read(e.oldValue), now = read(e.newValue), pre = likeNs() + "/";
+    Array.prototype.forEach.call(document.querySelectorAll(".like[data-like-id]"), function (b) {
+      var id = b.getAttribute("data-like-id"), k = pre + id;
+      if (e.key !== null && (was.indexOf(k) !== -1) === (now.indexOf(k) !== -1)) { return; }
+      if (!LK.sending[id] && LK.state[id]) { refreshCount(id); }
+      paintLike(id);
+    });
+  });
   function likeButton(w, big) {
     var b = A.el("button", "like" + (big ? " like--spot" : ""));
     b.type = "button";
@@ -1894,7 +1955,7 @@ var AICH_HASH = (function () {
     b.appendChild(h);
     b.appendChild(A.el("span", "like-t", "좋아요"));
     b.appendChild(A.el("span", "like-n"));
-    b.addEventListener("click", function () { sendLike(w.id); });
+    b.addEventListener("click", function () { toggleLike(w.id); });
     paintButton(b);
     return b;
   }
@@ -1926,7 +1987,7 @@ var AICH_HASH = (function () {
     g.appendChild(ic);
     var t = A.el("p", "lg-text");
     t.appendChild(A.el("span", "lg-t1", "AI 활용법이 도움이 됐다면 하트로 응원해 주세요"));
-    t.appendChild(A.el("span", "lg-t2", "한 분께 한 번씩 누를 수 있고, 모인 하트는 모두에게 보여요."));
+    t.appendChild(A.el("span", "lg-t2", "한 분께 한 번씩 누를 수 있고, 다시 누르면 취소돼요. 모인 하트는 모두에게 보여요."));
     g.appendChild(t);
     return g;
   }
